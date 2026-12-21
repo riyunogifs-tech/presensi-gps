@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presensi GPS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 440px; margin: 40px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 20px; }
+    label { display: block; margin-top: 12px; font-weight: 600; }
+    input, select, button { width: 100%; padding: 10px; margin-top: 6px; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
+    button { background: #1a73e8; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 16px; }
+    button:disabled { opacity: 0.6; }
+    #msg { margin-top: 14px; font-size: 14px; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Presensi GPS</h2>
+    <form id="formPresensi">
+      <label for="nama">Nama Lengkap</label>
+      <input id="nama" name="nama" required placeholder="Contoh: Budi Santoso" />
+
+      <label for="status">Jenis Presensi</label>
+      <select id="status" name="status">
+        <option value="Masuk">Masuk</option>
+        <option value="Pulang">Pulang</option>
+      </select>
+
+      <button id="btnSubmit" type="submit">Ambil Lokasi & Kirim</button>
+    </form>
+    <div id="msg"></div>
+  </div>
+
+  <script>
+    const ENDPOINT_URL = "TEMPEL_WEB_APP_URL_APPS_SCRIPT_DI_SINI";
+
+    const form = document.getElementById("formPresensi");
+    const btn = document.getElementById("btnSubmit");
+    const msg = document.getElementById("msg");
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!navigator.geolocation) {
+        msg.textContent = "Browser tidak mendukung GPS.";
+        return;
+      }
+
+      btn.disabled = true;
+      msg.textContent = "Mengambil koordinat GPS...";
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const payload = {
+            nama: document.getElementById("nama").value.trim(),
+            status: document.getElementById("status").value,
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy
+          };
+
+          try {
+            // mode: no-cors agar tidak terblokir Apps Script sederhana; cek hasil di Google Sheets
+            await fetch(ENDPOINT_URL, {
+              method: "POST",
+              mode: "no-cors",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+
+            msg.textContent =
+              `Terkirim!\nKoordinat: ${payload.latitude.toFixed(6)}, ${payload.longitude.toFixed(6)}\nAkurasi: ±${Math.round(payload.accuracy)} m`;
+            form.reset();
+          } catch (err) {
+            msg.textContent = "Gagal mengirim data: " + err.message;
+          } finally {
+            btn.disabled = false;
+          }
+        },
+        (err) => {
+          msg.textContent = "Gagal akses GPS: " + err.message;
+          btn.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    });
+  </script>
+</body>
+</html>
